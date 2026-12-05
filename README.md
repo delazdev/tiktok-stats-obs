@@ -2,7 +2,7 @@
 
 Panel en tiempo real de un LIVE de TikTok, pensado como **dock de navegador personalizado** en OBS (o como fuente de navegador).
 
-Muestra: **Viewers · Pico viewers · Likes · Compartidos · Seguidores · Comentarios · Diamantes · Tiempo en vivo**, el último evento (seguidor, regalo o compartido) y una meta de likes automática (siempre la siguiente cifra redonda; sube sola al cumplirse).
+Muestra: **Viewers · Pico viewers · Likes · Compartidos · Seguidores · Comentarios · Diamantes · Tiempo en vivo**, el último evento (seguidor, regalo o compartido), y un "+N ❤️" junto a Likes cada vez que entran likes nuevos.
 
 ## Subirlo a la nube (Render, gratis)
 
@@ -34,7 +34,6 @@ Para probar cómo se ve sin estar en LIVE agrega `&demo=1`.
 
 | Opción | Qué hace |
 |---|---|
-| `&meta=5000` | Fija el tamaño de la meta (por defecto es automática) |
 | `&iniciales=DZ` | Letras del círculo |
 | `&logo=URL` | Imagen para el círculo en vez de letras |
 | `&tam=18` | Tamaño de letra |

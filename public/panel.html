@@ -56,11 +56,21 @@
   }
   .franja i { font-size: 1em; color: #fff; }
   #tk { font-size: .8em; color: #fff; transition: opacity .3s; }
-  .meta { margin-left: auto; font-size: .7em; color: #E6F1FB; white-space: nowrap; }
-  .barra-meta { width: 110px; height: 6px; background: var(--franja-oscura); border-radius: 3px; overflow: hidden; }
-  #gb { height: 100%; width: 0; background: var(--brillo); transition: width .5s; }
-  .franja.festejo { animation: festejo .6s ease 3; }
-  @keyframes festejo { 50% { background: var(--borde); } }
+  /* Indicador de likes entrando */
+  .likes-caja { position: relative; }
+  .mas {
+    position: absolute; left: 100%; top: .9em; margin-left: 6px;
+    font-size: .85em; font-weight: 700; color: #ff5c7a; white-space: nowrap;
+    pointer-events: none; animation: subir 1.4s ease-out forwards;
+  }
+  @keyframes subir {
+    0% { opacity: 0; transform: translateY(6px) scale(.8); }
+    15% { opacity: 1; transform: translateY(0) scale(1.1); }
+    100% { opacity: 0; transform: translateY(-22px) scale(1); }
+  }
+  #icono-like { transition: color .2s; }
+  #icono-like.late { color: #ff5c7a; animation: latido .5s ease; }
+  @keyframes latido { 30% { transform: scale(1.35); } 60% { transform: scale(.95); } }
 </style>
 </head>
 <body>
@@ -76,7 +86,7 @@
       <div class="sep"></div>
       <div class="st"><i class="ti ti-trending-up"></i><div><div class="lb">Pico viewers</div><div class="vl" id="pico">0</div></div></div>
       <div class="sep"></div>
-      <div class="st"><i class="ti ti-heart"></i><div><div class="lb">Likes</div><div class="vl" id="likes">0</div></div></div>
+      <div class="st"><i class="ti ti-heart" id="icono-like"></i><div class="likes-caja"><div class="lb">Likes</div><div class="vl" id="likes">0</div></div></div>
     </div>
     <div class="divisor"></div>
     <div class="fila">
@@ -93,8 +103,6 @@
     <div class="franja" id="franja">
       <i class="ti ti-bolt"></i>
       <span id="tk">Esperando el LIVE…</span>
-      <span class="meta">Meta: <span id="gt">0</span> / <span id="gm">500</span> likes</span>
-      <div class="barra-meta"><div id="gb"></div></div>
     </div>
   </div>
 
@@ -108,13 +116,6 @@
   //   &fondo=0            fondo transparente (para usarlo como fuente en escena)
   const p = new URLSearchParams(location.search);
   const usuario = (p.get('user') || '').replace(/^@/, '');
-  // Meta de likes automática: siguiente cifra redonda según cuántos likes lleves
-  // (se puede fijar con &meta=5000 si algún día quieres)
-  const pasoFijo = parseInt(p.get('meta')) || 0;
-  const pasoPara = l => pasoFijo || (l < 1000 ? 500 : l < 10000 ? 1000 : l < 50000 ? 5000 : l < 200000 ? 10000 : 50000);
-  const siguienteMeta = l => (Math.floor(l / pasoPara(l)) + 1) * pasoPara(l);
-  let meta = siguienteMeta(0);
-
   if (p.get('fondo') === '0') { document.body.classList.add('transparente'); document.documentElement.style.background = 'transparent'; }
   if (p.get('tam')) document.body.style.fontSize = p.get('tam') + 'px';
 
@@ -155,19 +156,23 @@
     setTimeout(() => { tk.textContent = texto; tk.style.opacity = 1; }, 300);
   }
 
-  function festejar(cumplida) {
-    const f = document.getElementById('franja');
-    f.classList.remove('festejo'); void f.offsetWidth; f.classList.add('festejo');
-    mostrar('¡Meta cumplida! ' + fmt(cumplida) + ' likes 🎉');
-    ultimoEvento = Date.now();
-  }
-
-  function actualizarMeta(likes) {
-    if (likes >= meta) { const vieja = meta; meta = siguienteMeta(likes); festejar(vieja); }
-    const base = meta - pasoPara(meta - 1);
-    document.getElementById('gt').textContent = fmt(likes);
-    document.getElementById('gm').textContent = fmt(meta);
-    document.getElementById('gb').style.width = Math.min(100, Math.max(0, (likes - base) / (meta - base) * 100)) + '%';
+  // Muestra "+N ❤️" junto a los likes cuando entran nuevos
+  let likesPrevios = null;
+  function likesNuevos(total) {
+    if (likesPrevios !== null && total > likesPrevios) {
+      const n = total - likesPrevios;
+      const caja = document.querySelector('.likes-caja');
+      const mas = document.createElement('span');
+      mas.className = 'mas';
+      mas.textContent = '+' + fmt(n) + ' ❤️';
+      caja.appendChild(mas);
+      setTimeout(() => mas.remove(), 1500);
+      const ic = document.getElementById('icono-like');
+      ic.classList.remove('late'); void ic.offsetWidth; ic.classList.add('late');
+      clearTimeout(likesNuevos.t);
+      likesNuevos.t = setTimeout(() => ic.classList.remove('late'), 2500);
+    }
+    likesPrevios = total;
   }
 
   function manejar(s) {
@@ -176,8 +181,7 @@
     reloj();
     document.getElementById('estado').classList.toggle('on', !!s.conectado);
 
-    if (primera) { meta = siguienteMeta(s.likes || 0); primera = false; }
-    actualizarMeta(s.likes || 0);
+    likesNuevos(s.likes || 0);
 
     if (s.ultimo && s.ultimo.t > ultimoEvento) {
       ultimoEvento = s.ultimo.t;
@@ -189,7 +193,6 @@
     }
   }
 
-  let primera = true;
   function conectar() {
     const es = new EventSource('/eventos' + (usuario ? '?user=' + encodeURIComponent(usuario) : ''));
     es.onmessage = (e) => manejar(JSON.parse(e.data));
