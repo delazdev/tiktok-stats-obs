@@ -46,7 +46,7 @@
   @keyframes parpadeo { 50% { opacity: .35; } }
   .estado.on { background: #E24B4A; }
   /* Indicador de likes entrando */
-  .likes-caja { position: relative; display: inline-block; }
+  .caja-mas { position: relative; display: inline-block; }
   .mas {
     position: absolute; left: 100%; top: -.1em; margin-left: 5px;
     font-size: 1em; font-weight: 700; color: #ff5c7a; white-space: nowrap;
@@ -57,8 +57,17 @@
     15% { opacity: 1; transform: translateY(0) scale(1.1); }
     100% { opacity: 0; transform: translateY(-8px) scale(1); }
   }
-  #icono-like { transition: color .2s; }
-  #icono-like.late { color: #ff5c7a; animation: latido .5s ease; }
+  .st i { transition: color .2s; }
+  .st i.late { animation: latido .5s ease; }
+  #icono-likes.late { color: #ff5c7a; }
+  #icono-comentarios.late { color: #7fd3ff; }
+  #icono-compartidos.late { color: #8ef0a8; }
+  #icono-seguidores.late { color: #ffd166; }
+  #icono-diamonds.late { color: #6ee7ff; }
+  .mas.comentarios { color: #7fd3ff; }
+  .mas.compartidos { color: #8ef0a8; }
+  .mas.seguidores { color: #ffd166; }
+  .mas.diamonds { color: #6ee7ff; }
   @keyframes latido { 30% { transform: scale(1.35); } 60% { transform: scale(.95); } }
 </style>
 </head>
@@ -73,15 +82,15 @@
     </div>
     <div class="divisor"></div>
     <div class="fila">
-      <div class="st"><i class="ti ti-heart" id="icono-like"></i><div><div class="lb"><span class="likes-caja">Likes</span></div><div class="vl" id="likes">0</div></div></div>
+      <div class="st"><i class="ti ti-heart" id="icono-likes"></i><div><div class="lb"><span class="caja-mas" id="mas-likes">Likes</span></div><div class="vl" id="likes">0</div></div></div>
       <div class="sep"></div>
-      <div class="st"><i class="ti ti-message-circle"></i><div><div class="lb">Comentarios</div><div class="vl" id="comentarios">0</div></div></div>
+      <div class="st"><i class="ti ti-message-circle" id="icono-comentarios"></i><div><div class="lb"><span class="caja-mas" id="mas-comentarios">Comentarios</span></div><div class="vl" id="comentarios">0</div></div></div>
       <div class="sep"></div>
-      <div class="st"><i class="ti ti-share-3"></i><div><div class="lb">Compartidos</div><div class="vl" id="compartidos">0</div></div></div>
+      <div class="st"><i class="ti ti-share-3" id="icono-compartidos"></i><div><div class="lb"><span class="caja-mas" id="mas-compartidos">Compartidos</span></div><div class="vl" id="compartidos">0</div></div></div>
       <div class="sep"></div>
-      <div class="st"><i class="ti ti-user-plus"></i><div><div class="lb">Seguidores</div><div class="vl" id="seguidores">0</div></div></div>
+      <div class="st"><i class="ti ti-user-plus" id="icono-seguidores"></i><div><div class="lb"><span class="caja-mas" id="mas-seguidores">Seguidores</span></div><div class="vl" id="seguidores">0</div></div></div>
       <div class="sep"></div>
-      <div class="st"><i class="ti ti-diamond"></i><div><div class="lb">Diamantes</div><div class="vl" id="diamonds">0</div></div></div>
+      <div class="st"><i class="ti ti-diamond" id="icono-diamonds"></i><div><div class="lb"><span class="caja-mas" id="mas-diamonds">Diamantes</span></div><div class="vl" id="diamonds">0</div></div></div>
     </div>
   </div>
   </div>
@@ -116,23 +125,23 @@
   }
   setInterval(reloj, 1000);
 
-  // Muestra "+N ❤️" junto a los likes cuando entran nuevos
-  let likesPrevios = null;
-  function likesNuevos(total) {
-    if (likesPrevios !== null && total > likesPrevios) {
-      const n = total - likesPrevios;
-      const caja = document.querySelector('.likes-caja');
+  // Muestra "+N" con su icono junto a cada contador cuando sube
+  const emojis = { likes: '❤️', comentarios: '💬', compartidos: '🔁', seguidores: '➕', diamonds: '💎' };
+  const previos = {};
+  const timers = {};
+  function subio(k, total) {
+    if (previos[k] !== undefined && total > previos[k]) {
       const mas = document.createElement('span');
-      mas.className = 'mas';
-      mas.textContent = '+' + fmt(n) + ' ❤️';
-      caja.appendChild(mas);
+      mas.className = 'mas ' + k;
+      mas.textContent = '+' + fmt(total - previos[k]) + ' ' + emojis[k];
+      document.getElementById('mas-' + k).appendChild(mas);
       setTimeout(() => mas.remove(), 1500);
-      const ic = document.getElementById('icono-like');
+      const ic = document.getElementById('icono-' + k);
       ic.classList.remove('late'); void ic.offsetWidth; ic.classList.add('late');
-      clearTimeout(likesNuevos.t);
-      likesNuevos.t = setTimeout(() => ic.classList.remove('late'), 2500);
+      clearTimeout(timers[k]);
+      timers[k] = setTimeout(() => ic.classList.remove('late'), 2500);
     }
-    likesPrevios = total;
+    previos[k] = total;
   }
 
   function manejar(s) {
@@ -141,7 +150,7 @@
     reloj();
     document.getElementById('estado').classList.toggle('on', !!s.conectado);
 
-    likesNuevos(s.likes || 0);
+    Object.keys(emojis).forEach(k => subio(k, s[k] || 0));
   }
 
   function conectar() {
