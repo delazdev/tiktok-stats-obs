@@ -36,7 +36,7 @@
   #estado { margin-top: 12px; font-size: 14px; color: #5b6270; min-height: 20px; }
   #estado.ok { color: #1f7a3a; }
   #estado.esperando { color: #9a6a00; }
-  .opciones { display: none; margin-top: 16px; padding-top: 16px; border-top: 1px solid #eef0f3; }
+  .opciones { display: none; margin-top: 14px; padding-top: 16px; border-top: 1px solid #eef0f3; }
   .opciones.abierto { display: block; }
   .opciones .fila { margin-bottom: 10px; }
   .opciones label { min-width: 150px; color: #3c424d; }
@@ -63,19 +63,6 @@
     <div id="estado"></div>
 
     <div class="opciones" id="opciones">
-      <div class="fila">
-        <label for="iniciales">Letras del círculo</label>
-        <input type="text" id="iniciales" maxlength="2" style="width:80px">
-      </div>
-      <div class="fila">
-        <label for="meta">Meta de likes</label>
-        <input type="number" id="meta" value="5000" min="1" step="500" style="width:120px">
-      </div>
-      <div class="fila">
-        <label for="fondo">Fondo transparente</label>
-        <input type="checkbox" id="fondo">
-        <span class="nota" style="margin:0">Márcalo solo si lo vas a usar como fuente dentro de la escena.</span>
-      </div>
       <div class="url">
         <input type="text" id="url" readonly>
         <button class="azul" id="copiar">Copiar</button>
@@ -99,18 +86,12 @@
 
   // Recordar el último usuario
   try { $('usuario').value = localStorage.getItem('tts_usuario') || ''; } catch {}
-  try { $('iniciales').value = localStorage.getItem('tts_iniciales') || ''; } catch {}
 
   let fuente = null;
 
   function urlPanel() {
     const u = limpiar($('usuario').value);
     const q = new URLSearchParams({ user: u });
-    const ini = $('iniciales').value.trim();
-    if (ini) q.set('iniciales', ini);
-    const meta = parseInt($('meta').value);
-    if (meta && meta !== 5000) q.set('meta', meta);
-    if ($('fondo').checked) q.set('fondo', '0');
     return location.origin + '/panel?' + q.toString();
   }
 
@@ -124,8 +105,6 @@
     if (!u) { estado('Escribe un usuario primero.', 'esperando'); $('usuario').focus(); return; }
     $('usuario').value = u;
     try { localStorage.setItem('tts_usuario', u); } catch {}
-    if (!$('iniciales').value) $('iniciales').value = u.slice(0, 2).toUpperCase();
-
     estado('Conectando con @' + u + '…');
     if (fuente) fuente.close();
     fuente = new EventSource('/eventos?user=' + encodeURIComponent(u));
@@ -135,7 +114,7 @@
       else estado('⏳ @' + u + ' no está en LIVE ahora. Se conectará solo cuando empiece (revisa cada 30 segundos).', 'esperando');
     };
 
-    $('vista').src = urlPanel().replace('&fondo=0', '');
+    $('vista').src = urlPanel();
     $('vista').style.display = 'block';
     $('sinvista').style.display = 'none';
     actualizarUrl();
@@ -145,18 +124,16 @@
 
   function actualizarUrl() {
     $('url').value = urlPanel();
-    try { localStorage.setItem('tts_iniciales', $('iniciales').value.trim()); } catch {}
   }
 
   $('generar').onclick = () => {
     const u = limpiar($('usuario').value);
     if (!u) { estado('Escribe un usuario primero.', 'esperando'); $('usuario').focus(); return; }
-    if (!$('iniciales').value) $('iniciales').value = u.slice(0, 2).toUpperCase();
     $('opciones').classList.add('abierto');
     actualizarUrl();
   };
 
-  ['iniciales', 'meta', 'fondo', 'usuario'].forEach(id => $(id).addEventListener('input', actualizarUrl));
+  $('usuario').addEventListener('input', actualizarUrl);
 
   $('copiar').onclick = async () => {
     try { await navigator.clipboard.writeText($('url').value); }

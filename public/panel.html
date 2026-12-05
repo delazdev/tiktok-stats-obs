@@ -93,7 +93,7 @@
     <div class="franja" id="franja">
       <i class="ti ti-bolt"></i>
       <span id="tk">Esperando el LIVE…</span>
-      <span class="meta">Meta: <span id="gt">0</span> / <span id="gm">5,000</span> likes</span>
+      <span class="meta">Meta: <span id="gt">0</span> / <span id="gm">500</span> likes</span>
       <div class="barra-meta"><div id="gb"></div></div>
     </div>
   </div>
@@ -101,7 +101,6 @@
 <script>
   // Opciones por URL:
   //   ?user=DELAZTV       usuario de TikTok
-  //   &meta=5000          meta de likes (sube sola al cumplirse)
   //   &logo=URL           imagen para el círculo
   //   &iniciales=DZ       letras del círculo si no hay logo
   //   &demo=1             datos de prueba para ver cómo se ve
@@ -109,8 +108,12 @@
   //   &fondo=0            fondo transparente (para usarlo como fuente en escena)
   const p = new URLSearchParams(location.search);
   const usuario = (p.get('user') || '').replace(/^@/, '');
-  const pasoMeta = Math.max(1, parseInt(p.get('meta')) || 5000);
-  let meta = pasoMeta;
+  // Meta de likes automática: siguiente cifra redonda según cuántos likes lleves
+  // (se puede fijar con &meta=5000 si algún día quieres)
+  const pasoFijo = parseInt(p.get('meta')) || 0;
+  const pasoPara = l => pasoFijo || (l < 1000 ? 500 : l < 10000 ? 1000 : l < 50000 ? 5000 : l < 200000 ? 10000 : 50000);
+  const siguienteMeta = l => (Math.floor(l / pasoPara(l)) + 1) * pasoPara(l);
+  let meta = siguienteMeta(0);
 
   if (p.get('fondo') === '0') { document.body.classList.add('transparente'); document.documentElement.style.background = 'transparent'; }
   if (p.get('tam')) document.body.style.fontSize = p.get('tam') + 'px';
@@ -152,21 +155,19 @@
     setTimeout(() => { tk.textContent = texto; tk.style.opacity = 1; }, 300);
   }
 
-  function festejar() {
+  function festejar(cumplida) {
     const f = document.getElementById('franja');
     f.classList.remove('festejo'); void f.offsetWidth; f.classList.add('festejo');
-    mostrar('¡Meta cumplida! ' + fmt(meta) + ' likes 🎉');
+    mostrar('¡Meta cumplida! ' + fmt(cumplida) + ' likes 🎉');
     ultimoEvento = Date.now();
   }
 
   function actualizarMeta(likes) {
-    let cumplida = false;
-    while (likes >= meta) { meta += pasoMeta; cumplida = true; }
-    if (cumplida) festejar();
-    const base = meta - pasoMeta;
+    if (likes >= meta) { const vieja = meta; meta = siguienteMeta(likes); festejar(vieja); }
+    const base = meta - pasoPara(meta - 1);
     document.getElementById('gt').textContent = fmt(likes);
     document.getElementById('gm').textContent = fmt(meta);
-    document.getElementById('gb').style.width = Math.min(100, (likes - base) / pasoMeta * 100) + '%';
+    document.getElementById('gb').style.width = Math.min(100, Math.max(0, (likes - base) / (meta - base) * 100)) + '%';
   }
 
   function manejar(s) {
@@ -175,7 +176,7 @@
     reloj();
     document.getElementById('estado').classList.toggle('on', !!s.conectado);
 
-    if (primera) { while (s.likes >= meta) meta += pasoMeta; primera = false; }
+    if (primera) { meta = siguienteMeta(s.likes || 0); primera = false; }
     actualizarMeta(s.likes || 0);
 
     if (s.ultimo && s.ultimo.t > ultimoEvento) {
