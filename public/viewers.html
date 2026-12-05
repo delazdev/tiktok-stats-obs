@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>TikTok LIVE Viewers</title>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; }
+  body {
+    font-family: "Segoe UI", -apple-system, Roboto, Arial, sans-serif;
+    font-size: 22px;
+  }
+  .barra {
+    display: inline-block;
+    padding: 12px 22px;
+    background: #18171c;
+    color: #a8a8b3;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  body.sin-fondo .barra { background: transparent; }
+  .barra b { color: #ffffff; font-weight: 700; }
+</style>
+</head>
+<body>
+  <div class="barra">Viewers: <b id="viewers">0</b></div>
+
+<script>
+  // Opciones por URL: ?fondo=0 (transparente)  ?tam=30 (tamaño de letra)
+  const p = new URLSearchParams(location.search);
+  if (p.get('fondo') === '0') document.body.classList.add('sin-fondo');
+  if (p.get('tam')) document.body.style.fontSize = p.get('tam') + 'px';
+
+  function conectar() {
+    const es = new EventSource('/eventos' + (p.get('user') ? '?user=' + encodeURIComponent(p.get('user')) : ''));
+    es.onmessage = (e) => {
+      const s = JSON.parse(e.data);
+      document.getElementById('viewers').textContent = Number(s.viewers || 0).toLocaleString('es-HN');
+    };
+    es.onerror = () => { es.close(); setTimeout(conectar, 3000); };
+  }
+  conectar();
+  // Mantiene despierto el servidor (Render apaga los gratis tras 15 min sin peticiones)
+  setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 5 * 60 * 1000);
+</script>
+</body>
+</html>

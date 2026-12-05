@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TikTok Stats</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+  :root {
+    --fondo: #0b1420;
+    --borde: #378ADD;
+    --linea: #1e2f45;
+    --icono: #85B7EB;
+    --etiqueta: #8ea3bb;
+    --brillo: #B5D4F4;
+    --franja: #185FA5;
+    --franja-oscura: #0C447C;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--fondo); }
+  body.transparente, body.transparente html { background: transparent; }
+  body {
+    font-family: "Segoe UI", -apple-system, Roboto, Arial, sans-serif;
+    padding: 8px;
+    font-size: 16px;
+  }
+  .panel {
+    background: var(--fondo);
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .fila {
+    display: flex; align-items: center; justify-content: center;
+    flex-wrap: wrap; gap: 10px 16px; padding: 10px;
+  }
+  .divisor { height: 1px; background: var(--linea); margin: 0 14px; }
+  .st { display: flex; align-items: center; gap: 7px; }
+  .sep { width: 1px; height: 1.75em; background: var(--linea); }
+  .st i { font-size: 1.2em; color: var(--icono); }
+  .lb { font-size: .7em; color: var(--etiqueta); line-height: 1.1; white-space: nowrap; }
+  .vl { font-size: 1.15em; font-weight: 600; color: #fff; line-height: 1.2; transition: color .3s; font-variant-numeric: tabular-nums; }
+  .vl.up { color: var(--brillo); }
+  .avatar {
+    width: 2em; height: 2em; border-radius: 50%; background: var(--franja);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 600; font-size: .8em; overflow: hidden; flex-shrink: 0;
+  }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .nombre { font-size: .95em; font-weight: 600; color: #fff; }
+  .estado { width: 8px; height: 8px; border-radius: 50%; background: #5f6b7a; flex-shrink: 0; }
+  .estado.on { background: #E24B4A; }
+  .franja {
+    background: var(--franja); padding: 6px 14px;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+  }
+  .franja i { font-size: 1em; color: #fff; }
+  #tk { font-size: .8em; color: #fff; transition: opacity .3s; }
+  .meta { margin-left: auto; font-size: .7em; color: #E6F1FB; white-space: nowrap; }
+  .barra-meta { width: 110px; height: 6px; background: var(--franja-oscura); border-radius: 3px; overflow: hidden; }
+  #gb { height: 100%; width: 0; background: var(--brillo); transition: width .5s; }
+  .franja.festejo { animation: festejo .6s ease 3; }
+  @keyframes festejo { 50% { background: var(--borde); } }
+</style>
+</head>
+<body>
+  <div class="panel">
+    <div class="fila">
+      <div class="st">
+        <div class="avatar" id="avatar"></div>
+        <div class="nombre" id="nombre"></div>
+        <div class="estado" id="estado" title="Conexión"></div>
+      </div>
+      <div class="sep"></div>
+      <div class="st"><i class="ti ti-eye"></i><div><div class="lb">Viewers</div><div class="vl" id="viewers">0</div></div></div>
+      <div class="sep"></div>
+      <div class="st"><i class="ti ti-trending-up"></i><div><div class="lb">Pico viewers</div><div class="vl" id="pico">0</div></div></div>
+      <div class="sep"></div>
+      <div class="st"><i class="ti ti-heart"></i><div><div class="lb">Likes</div><div class="vl" id="likes">0</div></div></div>
+    </div>
+    <div class="divisor"></div>
+    <div class="fila">
+      <div class="st"><i class="ti ti-share-3"></i><div><div class="lb">Compartidos</div><div class="vl" id="compartidos">0</div></div></div>
+      <div class="sep"></div>
+      <div class="st"><i class="ti ti-user-plus"></i><div><div class="lb">Seguidores</div><div class="vl" id="seguidores">0</div></div></div>
+      <div class="sep"></div>
+      <div class="st"><i class="ti ti-message-circle"></i><div><div class="lb">Comentarios</div><div class="vl" id="comentarios">0</div></div></div>
+      <div class="sep"></div>
+      <div class="st"><i class="ti ti-diamond"></i><div><div class="lb">Diamantes</div><div class="vl" id="diamonds">0</div></div></div>
+      <div class="sep"></div>
+      <div class="st"><i class="ti ti-clock"></i><div><div class="lb">En vivo</div><div class="vl" id="tiempo">00:00:00</div></div></div>
+    </div>
+    <div class="franja" id="franja">
+      <i class="ti ti-bolt"></i>
+      <span id="tk">Esperando el LIVE…</span>
+      <span class="meta">Meta: <span id="gt">0</span> / <span id="gm">5,000</span> likes</span>
+      <div class="barra-meta"><div id="gb"></div></div>
+    </div>
+  </div>
+
+<script>
+  // Opciones por URL:
+  //   ?user=DELAZTV       usuario de TikTok
+  //   &meta=5000          meta de likes (sube sola al cumplirse)
+  //   &logo=URL           imagen para el círculo
+  //   &iniciales=DZ       letras del círculo si no hay logo
+  //   &demo=1             datos de prueba para ver cómo se ve
+  //   &tam=18             tamaño de letra base en px
+  //   &fondo=0            fondo transparente (para usarlo como fuente en escena)
+  const p = new URLSearchParams(location.search);
+  const usuario = (p.get('user') || '').replace(/^@/, '');
+  const pasoMeta = Math.max(1, parseInt(p.get('meta')) || 5000);
+  let meta = pasoMeta;
+
+  if (p.get('fondo') === '0') { document.body.classList.add('transparente'); document.documentElement.style.background = 'transparent'; }
+  if (p.get('tam')) document.body.style.fontSize = p.get('tam') + 'px';
+
+  document.getElementById('nombre').textContent = usuario ? usuario.toUpperCase() : 'TIKTOK';
+  const av = document.getElementById('avatar');
+  if (p.get('logo')) {
+    const img = document.createElement('img');
+    img.src = p.get('logo'); img.alt = '';
+    av.appendChild(img);
+  } else {
+    av.textContent = (p.get('iniciales') || usuario || 'TT').slice(0, 2).toUpperCase();
+  }
+
+  const fmt = n => Math.round(Number(n) || 0).toLocaleString('es-HN');
+  function poner(id, valor) {
+    const el = document.getElementById(id);
+    const nuevo = fmt(valor);
+    if (el.textContent !== nuevo) {
+      el.textContent = nuevo;
+      el.classList.add('up');
+      setTimeout(() => el.classList.remove('up'), 400);
+    }
+  }
+
+  let inicio = null;
+  function reloj() {
+    let seg = inicio ? Math.max(0, Math.floor((Date.now() - inicio) / 1000)) : 0;
+    const h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60), s = seg % 60;
+    document.getElementById('tiempo').textContent = [h, m, s].map(x => String(x).padStart(2, '0')).join(':');
+  }
+  setInterval(reloj, 1000);
+
+  const tk = document.getElementById('tk');
+  let ultimoEvento = 0;
+  function mostrar(texto) {
+    if (tk.textContent === texto) return;
+    tk.style.opacity = 0;
+    setTimeout(() => { tk.textContent = texto; tk.style.opacity = 1; }, 300);
+  }
+
+  function festejar() {
+    const f = document.getElementById('franja');
+    f.classList.remove('festejo'); void f.offsetWidth; f.classList.add('festejo');
+    mostrar('¡Meta cumplida! ' + fmt(meta) + ' likes 🎉');
+    ultimoEvento = Date.now();
+  }
+
+  function actualizarMeta(likes) {
+    let cumplida = false;
+    while (likes >= meta) { meta += pasoMeta; cumplida = true; }
+    if (cumplida) festejar();
+    const base = meta - pasoMeta;
+    document.getElementById('gt').textContent = fmt(likes);
+    document.getElementById('gm').textContent = fmt(meta);
+    document.getElementById('gb').style.width = Math.min(100, (likes - base) / pasoMeta * 100) + '%';
+  }
+
+  function manejar(s) {
+    ['viewers', 'pico', 'likes', 'compartidos', 'seguidores', 'comentarios', 'diamonds'].forEach(k => poner(k, s[k]));
+    inicio = s.inicio || null;
+    reloj();
+    document.getElementById('estado').classList.toggle('on', !!s.conectado);
+
+    if (primera) { while (s.likes >= meta) meta += pasoMeta; primera = false; }
+    actualizarMeta(s.likes || 0);
+
+    if (s.ultimo && s.ultimo.t > ultimoEvento) {
+      ultimoEvento = s.ultimo.t;
+      mostrar(s.ultimo.texto);
+    } else if (!s.conectado) {
+      mostrar('Esperando el LIVE…');
+    } else if (tk.textContent === 'Esperando el LIVE…') {
+      mostrar('¡En vivo! Gracias por estar aquí');
+    }
+  }
+
+  let primera = true;
+  function conectar() {
+    const es = new EventSource('/eventos' + (usuario ? '?user=' + encodeURIComponent(usuario) : ''));
+    es.onmessage = (e) => manejar(JSON.parse(e.data));
+    es.onerror = () => { es.close(); setTimeout(conectar, 3000); };
+  }
+  if (p.get('demo') === '1') {
+    // Modo prueba: datos inventados para ver cómo se ve sin estar en LIVE
+    const s = { viewers: 37, pico: 52, likes: 4870, compartidos: 3, seguidores: 2, comentarios: 64, diamonds: 45, inicio: Date.now() - 754000, conectado: true, ultimo: null };
+    const nombres = ['gamer_hn504', 'lacatracha', 'oso_fan', 'warzone_king', 'gta6_loco'];
+    let k = 0;
+    setInterval(() => {
+      s.likes += Math.floor(Math.random() * 18);
+      s.viewers = Math.max(10, s.viewers + Math.round(Math.random() * 6 - 2.4));
+      s.pico = Math.max(s.pico, s.viewers);
+      if (Math.random() < .6) s.comentarios++;
+      if (Math.random() < .15) {
+        const n = nombres[Math.floor(Math.random() * nombres.length)];
+        const tipos = [() => { s.seguidores++; return 'Último seguidor: ' + n; },
+                       () => { s.diamonds += 5; return 'Último regalo: ' + n + ' mandó Rosa (5 💎)'; },
+                       () => { s.compartidos++; return 'Compartió el LIVE: ' + n; }];
+        s.ultimo = { texto: tipos[k++ % 3](), t: Date.now() };
+      }
+      es_fake({ data: JSON.stringify(s) });
+    }, 1000);
+    function es_fake(e) { manejar(JSON.parse(e.data)); }
+  } else {
+    conectar();
+  }
+
+  // Mantiene despierto el servidor en Render mientras el panel esté abierto
+  setInterval(() => fetch('/ping', { cache: 'no-store' }).catch(() => {}), 5 * 60 * 1000);
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "delaztv-tiktok-stats-obs",
+  "version": "1.1.0",
+  "description": "Overlay de estadísticas en tiempo real de TikTok LIVE para OBS",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "tiktok-live-connector": "^2.5.0"
+  }
+}

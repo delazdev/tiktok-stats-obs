@@ -1,0 +1,5 @@
+{
+  "usuarioTikTok": "DELAZTV",
+  "puerto": 8080,
+  "reintentarCadaSegundos": 30
+}

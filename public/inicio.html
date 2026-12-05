@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TikTok LIVE Stats - DELAZTV</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    font-family: "Segoe UI", -apple-system, Roboto, Arial, sans-serif;
+    background: #f6f7f9; color: #1d1f23;
+  }
+  h1 { margin: 0 0 6px; font-size: 30px; }
+  .sub { margin: 0 0 20px; color: #5b6270; font-size: 15px; }
+  .caja {
+    background: #fff; border: 1px solid #e3e6eb; border-radius: 12px;
+    padding: 18px 20px; margin-bottom: 18px;
+  }
+  .fila { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  label { font-size: 15px; }
+  input[type=text], input[type=number] {
+    height: 40px; padding: 0 12px; font-size: 15px;
+    border: 1px solid #d5d9e0; border-radius: 8px; background: #f7f8fa;
+  }
+  #usuario { flex: 1; min-width: 200px; }
+  button {
+    height: 40px; padding: 0 22px; font-size: 15px; font-weight: 600;
+    border: none; border-radius: 8px; cursor: pointer;
+  }
+  .azul { background: #185FA5; color: #fff; }
+  .azul:hover { background: #0C447C; }
+  .gris { background: #eef0f3; color: #1d1f23; }
+  .gris:hover { background: #e2e5ea; }
+  a.link { color: #185FA5; font-size: 15px; cursor: pointer; text-decoration: underline; }
+  #estado { margin-top: 12px; font-size: 14px; color: #5b6270; min-height: 20px; }
+  #estado.ok { color: #1f7a3a; }
+  #estado.esperando { color: #9a6a00; }
+  .opciones { display: none; margin-top: 16px; padding-top: 16px; border-top: 1px solid #eef0f3; }
+  .opciones.abierto { display: block; }
+  .opciones .fila { margin-bottom: 10px; }
+  .opciones label { min-width: 150px; color: #3c424d; }
+  .url {
+    display: flex; gap: 10px; margin-top: 6px;
+  }
+  .url input { flex: 1; font-family: Consolas, monospace; font-size: 13px; background: #fff; }
+  .nota { font-size: 13px; color: #5b6270; margin: 8px 0 0; line-height: 1.5; }
+  #vista { border: none; width: 100%; height: 190px; border-radius: 10px; background: #0b1420; display: none; }
+  .titulo-caja { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: #5b6270; margin: 0 0 12px; }
+</style>
+</head>
+<body>
+  <h1>TikTok LIVE Stats</h1>
+  <p class="sub">Escribe tu @usuario, conéctate y genera el enlace para tu panel de OBS.</p>
+
+  <div class="caja">
+    <div class="fila">
+      <label for="usuario">Escribe el <b>@usuario</b> de TikTok:</label>
+      <input type="text" id="usuario" placeholder="delaztv" autocomplete="off">
+      <button class="azul" id="conectar">Conectar</button>
+      <a class="link" id="generar">Generar URL para OBS</a>
+    </div>
+    <div id="estado"></div>
+
+    <div class="opciones" id="opciones">
+      <div class="fila">
+        <label for="iniciales">Letras del círculo</label>
+        <input type="text" id="iniciales" maxlength="2" style="width:80px">
+      </div>
+      <div class="fila">
+        <label for="meta">Meta de likes</label>
+        <input type="number" id="meta" value="5000" min="1" step="500" style="width:120px">
+      </div>
+      <div class="fila">
+        <label for="fondo">Fondo transparente</label>
+        <input type="checkbox" id="fondo">
+        <span class="nota" style="margin:0">Márcalo solo si lo vas a usar como fuente dentro de la escena.</span>
+      </div>
+      <div class="url">
+        <input type="text" id="url" readonly>
+        <button class="azul" id="copiar">Copiar</button>
+      </div>
+      <p class="nota">
+        En OBS: <b>Paneles → Paneles de navegador personalizados</b> (o <b>Docks → Custom Browser Docks</b>), ponle un nombre y pega este enlace.
+        Puedes dejarlo puesto siempre: cuando entres en LIVE, las estadísticas empiezan a contar solas.
+      </p>
+    </div>
+  </div>
+
+  <div class="caja">
+    <p class="titulo-caja">VISTA PREVIA</p>
+    <iframe id="vista" title="Vista previa del panel"></iframe>
+    <p class="nota" id="sinvista">Conéctate para ver tus estadísticas aquí.</p>
+  </div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const limpiar = u => u.replace(/^@/, '').trim().toLowerCase().replace(/[^a-z0-9._]/g, '');
+
+  // Recordar el último usuario
+  try { $('usuario').value = localStorage.getItem('tts_usuario') || ''; } catch {}
+  try { $('iniciales').value = localStorage.getItem('tts_iniciales') || ''; } catch {}
+
+  let fuente = null;
+
+  function urlPanel() {
+    const u = limpiar($('usuario').value);
+    const q = new URLSearchParams({ user: u });
+    const ini = $('iniciales').value.trim();
+    if (ini) q.set('iniciales', ini);
+    const meta = parseInt($('meta').value);
+    if (meta && meta !== 5000) q.set('meta', meta);
+    if ($('fondo').checked) q.set('fondo', '0');
+    return location.origin + '/panel?' + q.toString();
+  }
+
+  function estado(texto, clase) {
+    $('estado').textContent = texto;
+    $('estado').className = clase || '';
+  }
+
+  $('conectar').onclick = () => {
+    const u = limpiar($('usuario').value);
+    if (!u) { estado('Escribe un usuario primero.', 'esperando'); $('usuario').focus(); return; }
+    $('usuario').value = u;
+    try { localStorage.setItem('tts_usuario', u); } catch {}
+    if (!$('iniciales').value) $('iniciales').value = u.slice(0, 2).toUpperCase();
+
+    estado('Conectando con @' + u + '…');
+    if (fuente) fuente.close();
+    fuente = new EventSource('/eventos?user=' + encodeURIComponent(u));
+    fuente.onmessage = (e) => {
+      const s = JSON.parse(e.data);
+      if (s.conectado) estado('✅ Conectado al LIVE de @' + u + '. Las estadísticas se actualizan en tiempo real.', 'ok');
+      else estado('⏳ @' + u + ' no está en LIVE ahora. Se conectará solo cuando empiece (revisa cada 30 segundos).', 'esperando');
+    };
+
+    $('vista').src = urlPanel().replace('&fondo=0', '');
+    $('vista').style.display = 'block';
+    $('sinvista').style.display = 'none';
+    actualizarUrl();
+  };
+
+  $('usuario').addEventListener('keydown', e => { if (e.key === 'Enter') $('conectar').click(); });
+
+  function actualizarUrl() {
+    $('url').value = urlPanel();
+    try { localStorage.setItem('tts_iniciales', $('iniciales').value.trim()); } catch {}
+  }
+
+  $('generar').onclick = () => {
+    const u = limpiar($('usuario').value);
+    if (!u) { estado('Escribe un usuario primero.', 'esperando'); $('usuario').focus(); return; }
+    if (!$('iniciales').value) $('iniciales').value = u.slice(0, 2).toUpperCase();
+    $('opciones').classList.add('abierto');
+    actualizarUrl();
+  };
+
+  ['iniciales', 'meta', 'fondo', 'usuario'].forEach(id => $(id).addEventListener('input', actualizarUrl));
+
+  $('copiar').onclick = async () => {
+    try { await navigator.clipboard.writeText($('url').value); }
+    catch { $('url').select(); document.execCommand('copy'); }
+    $('copiar').textContent = '¡Copiado!';
+    setTimeout(() => $('copiar').textContent = 'Copiar', 1500);
+  };
+</script>
+</body>
+</html>

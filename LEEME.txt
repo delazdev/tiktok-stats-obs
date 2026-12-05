@@ -1,0 +1,16 @@
+PANEL TIKTOK LIVE PARA OBS - DELAZTV
+====================================
+
+USARLO EN TU PC
+1) Instala Node.js (versión LTS) desde https://nodejs.org  (solo la primera vez)
+2) Doble clic en INICIAR.bat  -> deja esa ventana abierta mientras transmites.
+3) Abre en tu navegador http://localhost:8080/
+   Escribe tu usuario, dale Conectar y luego "Generar URL para OBS" > Copiar.
+4) En OBS: Paneles (Docks) > Paneles de navegador personalizados, y pega ese enlace.
+
+   Para probar sin estar en LIVE agrega &demo=1 al final del enlace.
+
+USARLO DESDE LA NUBE (link fijo)
+   Lee README.md (pasos para Render).
+
+Más opciones y vistas: ver README.md
