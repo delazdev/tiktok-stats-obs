@@ -2,7 +2,7 @@
 
 Panel en tiempo real de un LIVE de TikTok, pensado como **dock de navegador personalizado** en OBS (o como fuente de navegador).
 
-Muestra: **Viewers · Pico viewers · Likes · Compartidos · Seguidores · Comentarios · Diamantes · Tiempo en vivo**, el último evento (seguidor, regalo o compartido) y una meta de likes que sube sola cuando la cumples.
+Muestra: **Viewers · Pico viewers · Likes · Compartidos · Seguidores · Comentarios · Diamantes · Tiempo en vivo**, el último evento (seguidor, regalo o compartido) y una meta de likes automática (siempre la siguiente cifra redonda; sube sola al cumplirse).
 
 ## Subirlo a la nube (Render, gratis)
 
@@ -19,22 +19,22 @@ Muestra: **Viewers · Pico viewers · Likes · Compartidos · Seguidores · Come
 
 1. Abre `https://tu-servicio.onrender.com/`
 2. Escribe tu @usuario y dale **Conectar**: verás tus estadísticas en la vista previa.
-3. Dale **Generar URL para OBS**, ajusta las opciones y **Copiar**.
+3. Dale **Generar URL para OBS** y **Copiar**.
 4. En OBS: **Docks → Custom Browser Docks…** (Paneles → Paneles de navegador personalizados), ponle un nombre y pega el enlace. Ejemplo:
 
 ```
-https://tu-servicio.onrender.com/panel?user=delaztv&iniciales=DZ
+https://tiktok-stats-obs.onrender.com/panel?user=delaztv
 ```
 
 Puedes dejarlo puesto siempre: cuando entres en LIVE empieza a contar solo.
 
 Para probar cómo se ve sin estar en LIVE agrega `&demo=1`.
 
-### Opciones del enlace
+### Opciones extra del enlace (opcionales)
 
 | Opción | Qué hace |
 |---|---|
-| `&meta=5000` | Meta de likes (al cumplirse sube otros 5000) |
+| `&meta=5000` | Fija el tamaño de la meta (por defecto es automática) |
 | `&iniciales=DZ` | Letras del círculo |
 | `&logo=URL` | Imagen para el círculo en vez de letras |
 | `&tam=18` | Tamaño de letra |
@@ -44,6 +44,7 @@ Para probar cómo se ve sin estar en LIVE agrega `&demo=1`.
 ### Otras vistas
 
 - Panel: `/panel?user=DELAZTV`
+- Estado del servidor (datos crudos): `/estado`
 - Barra simple (Viewers, Likes, Earned Diamonds): `/barra?user=DELAZTV`
 - Solo viewers: `/viewers?user=DELAZTV`
 - Reiniciar contadores: `/reset?user=DELAZTV`
