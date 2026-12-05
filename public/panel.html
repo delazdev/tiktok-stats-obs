@@ -17,17 +17,17 @@
     --franja-oscura: #0C447C;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: var(--fondo); }
+  html, body { margin: 0; padding: 0; height: 100%; background: var(--fondo); }
   body.transparente, body.transparente html { background: transparent; }
   body {
     font-family: "Segoe UI", -apple-system, Roboto, Arial, sans-serif;
-    padding: 8px;
     font-size: 16px;
   }
   .panel {
     background: var(--fondo);
     border: 1px solid var(--borde);
-    border-radius: 8px;
+    min-height: 100vh;
+    display: flex; flex-direction: column; justify-content: space-evenly;
     overflow: hidden;
   }
   .fila {
