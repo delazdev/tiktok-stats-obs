@@ -50,12 +50,6 @@
   .nombre { font-size: .95em; font-weight: 600; color: #fff; }
   .estado { width: 8px; height: 8px; border-radius: 50%; background: #5f6b7a; flex-shrink: 0; }
   .estado.on { background: #E24B4A; }
-  .franja {
-    background: var(--franja); padding: 6px 14px;
-    display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
-  }
-  .franja i { font-size: 1em; color: #fff; }
-  #tk { font-size: .8em; color: #fff; transition: opacity .3s; }
   /* Indicador de likes entrando */
   .likes-caja { position: relative; }
   .mas {
@@ -99,10 +93,6 @@
       <div class="st"><i class="ti ti-diamond"></i><div><div class="lb">Diamantes</div><div class="vl" id="diamonds">0</div></div></div>
       <div class="sep"></div>
       <div class="st"><i class="ti ti-clock"></i><div><div class="lb">En vivo</div><div class="vl" id="tiempo">00:00:00</div></div></div>
-    </div>
-    <div class="franja" id="franja">
-      <i class="ti ti-bolt"></i>
-      <span id="tk">Esperando el LIVE…</span>
     </div>
   </div>
 
@@ -148,14 +138,6 @@
   }
   setInterval(reloj, 1000);
 
-  const tk = document.getElementById('tk');
-  let ultimoEvento = 0;
-  function mostrar(texto) {
-    if (tk.textContent === texto) return;
-    tk.style.opacity = 0;
-    setTimeout(() => { tk.textContent = texto; tk.style.opacity = 1; }, 300);
-  }
-
   // Muestra "+N ❤️" junto a los likes cuando entran nuevos
   let likesPrevios = null;
   function likesNuevos(total) {
@@ -182,15 +164,6 @@
     document.getElementById('estado').classList.toggle('on', !!s.conectado);
 
     likesNuevos(s.likes || 0);
-
-    if (s.ultimo && s.ultimo.t > ultimoEvento) {
-      ultimoEvento = s.ultimo.t;
-      mostrar(s.ultimo.texto);
-    } else if (!s.conectado) {
-      mostrar('Esperando el LIVE…');
-    } else if (tk.textContent === 'Esperando el LIVE…') {
-      mostrar('¡En vivo! Gracias por estar aquí');
-    }
   }
 
   function conectar() {
@@ -213,7 +186,7 @@
         const tipos = [() => { s.seguidores++; return 'Último seguidor: ' + n; },
                        () => { s.diamonds += 5; return 'Último regalo: ' + n + ' mandó Rosa (5 💎)'; },
                        () => { s.compartidos++; return 'Compartió el LIVE: ' + n; }];
-        s.ultimo = { texto: tipos[k++ % 3](), t: Date.now() };
+        tipos[k++ % 3]();
       }
       es_fake({ data: JSON.stringify(s) });
     }, 1000);
