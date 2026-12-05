@@ -10,7 +10,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WebcastPushConnection } from 'tiktok-live-connector/legacy';
+import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -52,8 +52,14 @@ function nuevasStats() {
 }
 
 function nombre(d) {
-    return String(d.nickname || d.uniqueId || 'Alguien').slice(0, 40);
+    const u = d?.user || {};
+    return String(u.nickname || u.displayId || u.uniqueId || 'Alguien').slice(0, 40);
 }
+
+const num = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+};
 
 function evento(sala, tipo, texto) {
     sala.stats.ultimo = { tipo, texto, t: Date.now() };
@@ -88,54 +94,61 @@ function conectar(sala) {
         try { sala.conexion.disconnect(); } catch {}
     }
 
-    const c = new WebcastPushConnection(sala.usuario, { enableExtendedGiftInfo: false });
+    const c = new TikTokLiveConnection(sala.usuario, { enableExtendedGiftInfo: false });
     sala.conexion = c;
 
-    c.on('roomUser', (d) => {
-        if (typeof d.viewerCount === 'number') {
-            sala.stats.viewers = d.viewerCount;
-            sala.stats.pico = Math.max(sala.stats.pico, d.viewerCount);
+    // Viewers actuales: campo "total" (llega como texto)
+    c.on(WebcastEvent.ROOM_USER, (d) => {
+        const v = num(d.total);
+        if (v !== null) {
+            sala.stats.viewers = v;
+            sala.stats.pico = Math.max(sala.stats.pico, v);
             enviar(sala);
         }
     });
 
-    c.on('like', (d) => {
-        if (typeof d.totalLikeCount === 'number') { sala.stats.likes = d.totalLikeCount; enviar(sala); }
+    // Likes totales del LIVE: campo "total"
+    c.on(WebcastEvent.LIKE, (d) => {
+        const t = num(d.total);
+        if (t !== null && t >= sala.stats.likes) sala.stats.likes = t;
+        else sala.stats.likes += num(d.count) || 0;
+        enviar(sala);
     });
 
-    c.on('chat', () => { sala.stats.comentarios++; enviar(sala); });
+    c.on(WebcastEvent.CHAT, () => { sala.stats.comentarios++; enviar(sala); });
 
-    c.on('follow', (d) => {
+    c.on(WebcastEvent.FOLLOW, (d) => {
         sala.stats.seguidores++;
         evento(sala, 'follow', `Último seguidor: ${nombre(d)}`);
         enviar(sala);
     });
 
-    c.on('share', (d) => {
+    c.on(WebcastEvent.SHARE, (d) => {
         sala.stats.compartidos++;
         evento(sala, 'share', `Compartió el LIVE: ${nombre(d)}`);
         enviar(sala);
     });
 
-    c.on('gift', (d) => {
-        // Regalos en racha (giftType 1): se cuentan solo al terminar la racha
-        if (d.giftType === 1 && !d.repeatEnd) return;
-        const cantidad = Number(d.repeatCount) || 1;
-        const total = (Number(d.diamondCount) || 0) * cantidad;
+    c.on(WebcastEvent.GIFT, (d) => {
+        const g = d.gift || {};
+        // Regalos en racha (tipo 1): se cuentan solo al terminar la racha
+        if (g.type === 1 && !d.repeatEnd) return;
+        const cantidad = num(d.repeatCount) || 1;
+        const total = (num(g.diamondCount) || 0) * cantidad;
         sala.stats.diamonds += total;
-        const regalo = d.giftName || 'un regalo';
+        const regalo = g.name || 'un regalo';
         evento(sala, 'gift', `Último regalo: ${nombre(d)} mandó ${cantidad > 1 ? cantidad + 'x ' : ''}${regalo} (${total} 💎)`);
         enviar(sala);
     });
 
-    c.on('streamEnd', () => {
+    c.on(WebcastEvent.STREAM_END, () => {
         console.log(`@${sala.usuario}: el LIVE terminó. Los contadores se reinician en el próximo LIVE.`);
         sala.stats = nuevasStats();
         enviar(sala);
         programarReintento(sala);
     });
 
-    c.on('disconnected', () => {
+    c.on(ControlEvent.DISCONNECTED, () => {
         sala.stats.conectado = false;
         enviar(sala);
         programarReintento(sala);
@@ -145,12 +158,13 @@ function conectar(sala) {
         .then((state) => {
             console.log(`✅ Conectado al LIVE de @${sala.usuario} (sala ${state.roomId})`);
             const info = state.roomInfo || {};
-            const v = Number(info.user_count ?? 0);
-            const l = Number(info.like_count ?? info.stats?.like_count ?? 0);
+            const datos = info.data || info;
+            const v = Number(datos.user_count ?? datos.stats?.user_count ?? 0);
+            const l = Number(datos.like_count ?? datos.stats?.like_count ?? 0);
             if (v) { sala.stats.viewers = v; sala.stats.pico = Math.max(sala.stats.pico, v); }
             if (l) sala.stats.likes = l;
             // Hora de inicio del LIVE (si TikTok la manda); si no, desde que nos conectamos
-            const creado = Number(info.create_time ?? info.createTime ?? 0);
+            const creado = Number(datos.create_time ?? datos.createTime ?? 0);
             if (!sala.stats.inicio) sala.stats.inicio = creado > 1e9 ? creado * 1000 : Date.now();
             sala.stats.conectado = true;
             enviar(sala);
@@ -175,6 +189,15 @@ const servidor = http.createServer((req, res) => {
     if (url.pathname === '/ping') {
         res.writeHead(204, { 'Cache-Control': 'no-store' });
         res.end();
+        return;
+    }
+
+    // Ver los datos crudos del servidor (para revisar que todo llegue bien)
+    if (url.pathname === '/estado') {
+        const lista = {};
+        for (const [u, sala] of salas) lista[u] = { ...sala.stats, clientes: sala.clientes.size };
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ hora: new Date().toISOString(), salas: lista }, null, 2));
         return;
     }
 
