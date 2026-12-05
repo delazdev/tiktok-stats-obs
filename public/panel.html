@@ -69,16 +69,33 @@
   .mas.seguidores { color: #ffd166; }
   .mas.diamonds { color: #6ee7ff; }
   @keyframes latido { 30% { transform: scale(1.35); } 60% { transform: scale(.95); } }
+  /* Tarjeta de resumen al terminar el LIVE */
+  .resumen { display: none; min-height: 100vh; background: var(--fondo); border: 1px solid var(--borde); padding: 6px 10px; flex-direction: column; justify-content: center; gap: 6px; }
+  body.con-resumen .panel { display: none; }
+  body.con-resumen .resumen { display: flex; }
+  .res-cab { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 600; font-size: .9em; }
+  .res-cab i { color: var(--icono); }
+  .res-info { color: var(--etiqueta); font-weight: 400; font-size: .85em; }
+  .res-cab button { margin-left: auto; background: none; border: 1px solid var(--linea); color: var(--etiqueta); cursor: pointer; font-size: .8em; padding: 1px 7px; }
+  .res-cab button:hover { color: #fff; border-color: var(--etiqueta); }
+  .res-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 4px 12px; }
+  .res-grid div { display: flex; flex-direction: column; border-left: 2px solid var(--franja); padding-left: 7px; }
+  .res-grid span { font-size: .68em; color: var(--etiqueta); white-space: nowrap; }
+  .res-grid b { font-size: 1.05em; color: #fff; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
-  <div class="panel">
+  <div class="panel" id="panel">
     <div class="fila">
       <div class="st"><span class="estado" id="estado" title="Conexión"></span><i class="ti ti-clock"></i><div><div class="lb">En vivo</div><div class="vl" id="tiempo">00:00:00</div></div></div>
       <div class="sep"></div>
       <div class="st"><i class="ti ti-eye"></i><div><div class="lb">Viewers</div><div class="vl" id="viewers">0</div></div></div>
       <div class="sep"></div>
-      <div class="st"><i class="ti ti-trending-up"></i><div><div class="lb">Pico viewers</div><div class="vl" id="pico">0</div></div></div>
+      <div class="st"><i class="ti ti-trending-up"></i><div><div class="lb">Pico</div><div class="vl" id="pico">0</div></div></div>
+      <div class="sep"></div>
+      <div class="st"><i class="ti ti-chart-line"></i><div><div class="lb">Promedio</div><div class="vl" id="promedio">0</div></div></div>
+      <div class="sep"></div>
+      <div class="st"><i class="ti ti-users"></i><div><div class="lb">Entradas</div><div class="vl" id="entradas">0</div></div></div>
     </div>
     <div class="divisor"></div>
     <div class="fila">
@@ -93,12 +110,32 @@
       <div class="st"><i class="ti ti-diamond" id="icono-diamonds"></i><div><div class="lb"><span class="caja-mas" id="mas-diamonds">Diamantes</span></div><div class="vl" id="diamonds">0</div></div></div>
     </div>
   </div>
+
+  <div class="resumen" id="resumen">
+    <div class="res-cab">
+      <span><i class="ti ti-report-analytics"></i> Resumen del LIVE</span>
+      <span class="res-info" id="res-info"></span>
+      <button id="res-cerrar" title="Cerrar resumen">✕</button>
+    </div>
+    <div class="res-grid">
+      <div><span>Duración</span><b id="r-duracion">0</b></div>
+      <div><span>Pico viewers</span><b id="r-pico">0</b></div>
+      <div><span>Promedio viewers</span><b id="r-promedio">0</b></div>
+      <div><span>Entradas</span><b id="r-entradas">0</b></div>
+      <div><span>Seguidores</span><b id="r-seguidores">0</b></div>
+      <div><span>Likes</span><b id="r-likes">0</b></div>
+      <div><span>Comentarios</span><b id="r-comentarios">0</b></div>
+      <div><span>Compartidos</span><b id="r-compartidos">0</b></div>
+      <div><span>Regalos</span><b id="r-regalos">0</b></div>
+      <div><span>Diamantes</span><b id="r-diamonds">0</b></div>
+    </div>
   </div>
 
 <script>
   // Opciones por URL:
   //   ?user=DELAZTV       usuario de TikTok
   //   &demo=1             datos de prueba para ver cómo se ve
+  //   &demo=1&resumen=1   prueba de la tarjeta de resumen
   //   &tam=18             tamaño de letra base en px
   //   &fondo=0            fondo transparente (para usarlo como fuente en escena)
   const p = new URLSearchParams(location.search);
@@ -144,8 +181,32 @@
     previos[k] = total;
   }
 
+  // ----- Resumen al terminar el LIVE -----
+  const duracionTexto = ms => {
+    const m = Math.round(ms / 60000), h = Math.floor(m / 60);
+    return h ? h + 'h ' + String(m % 60).padStart(2, '0') + 'm' : m + ' min';
+  };
+  const horaTexto = t => new Date(t).toLocaleTimeString('es-HN', { hour: 'numeric', minute: '2-digit' });
+  let resumenCerrado = null;
+  function mostrarResumen(r) {
+    if (!r || resumenCerrado === r.fin) { document.body.classList.remove('con-resumen'); return; }
+    document.getElementById('r-duracion').textContent = duracionTexto(r.duracion);
+    ['pico', 'promedio', 'entradas', 'seguidores', 'likes', 'comentarios', 'compartidos', 'regalos', 'diamonds']
+      .forEach(k => document.getElementById('r-' + k).textContent = fmt(r[k]));
+    document.getElementById('res-info').textContent = horaTexto(r.inicio) + ' – ' + horaTexto(r.fin);
+    document.body.classList.add('con-resumen');
+    try { localStorage.setItem('tts_ultimo_resumen', JSON.stringify(r)); } catch {}
+  }
+  document.getElementById('res-cerrar').onclick = () => {
+    resumenCerrado = ultimoResumen && ultimoResumen.fin;
+    document.body.classList.remove('con-resumen');
+  };
+  let ultimoResumen = null;
+
   function manejar(s) {
-    ['viewers', 'pico', 'likes', 'compartidos', 'seguidores', 'comentarios', 'diamonds'].forEach(k => poner(k, s[k]));
+    ultimoResumen = s.resumen || null;
+    ['viewers', 'pico', 'promedio', 'entradas', 'likes', 'compartidos', 'seguidores', 'comentarios', 'diamonds'].forEach(k => poner(k, s[k]));
+    mostrarResumen(s.resumen);
     inicio = s.inicio || null;
     reloj();
     document.getElementById('estado').classList.toggle('on', !!s.conectado);
@@ -160,18 +221,24 @@
   }
   if (p.get('demo') === '1') {
     // Modo prueba: datos inventados para ver cómo se ve sin estar en LIVE
-    const s = { viewers: 37, pico: 52, likes: 4870, compartidos: 3, seguidores: 2, comentarios: 64, diamonds: 45, inicio: Date.now() - 754000, conectado: true, ultimo: null };
+    const s = { viewers: 37, pico: 52, promedio: 34, entradas: 268, likes: 4870, compartidos: 3, seguidores: 2, comentarios: 64, diamonds: 45, regalos: 9, inicio: Date.now() - 754000, conectado: true, resumen: null };
+    if (p.get('resumen') === '1') {
+      s.conectado = false;
+      s.resumen = { inicio: Date.now() - 8040000, fin: Date.now(), duracion: 8040000, pico: 87, promedio: 46, entradas: 1312, likes: 18450, comentarios: 642, compartidos: 21, seguidores: 38, diamonds: 1260, regalos: 74 };
+    }
     const nombres = ['gamer_hn504', 'lacatracha', 'oso_fan', 'warzone_king', 'gta6_loco'];
     let k = 0;
     setInterval(() => {
+      if (s.resumen) { es_fake({ data: JSON.stringify(s) }); return; }
       s.likes += Math.floor(Math.random() * 18);
+      if (Math.random() < .5) s.entradas += Math.ceil(Math.random() * 2);
       s.viewers = Math.max(10, s.viewers + Math.round(Math.random() * 6 - 2.4));
       s.pico = Math.max(s.pico, s.viewers);
       if (Math.random() < .6) s.comentarios++;
       if (Math.random() < .15) {
         const n = nombres[Math.floor(Math.random() * nombres.length)];
         const tipos = [() => { s.seguidores++; return 'Último seguidor: ' + n; },
-                       () => { s.diamonds += 5; return 'Último regalo: ' + n + ' mandó Rosa (5 💎)'; },
+                       () => { s.diamonds += 5; s.regalos++; return 'Último regalo: ' + n + ' mandó Rosa (5 💎)'; },
                        () => { s.compartidos++; return 'Compartió el LIVE: ' + n; }];
         tipos[k++ % 3]();
       }

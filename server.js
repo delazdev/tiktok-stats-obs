@@ -34,6 +34,7 @@ function obtenerSala(usuario) {
     const sala = {
         usuario,
         stats: nuevasStats(),
+        muestras: 0, sumaViewers: 0, miembros: 0, roomId: null,
         clientes: new Set(),
         conexion: null,
         reintento: null,
@@ -47,8 +48,46 @@ function obtenerSala(usuario) {
 function nuevasStats() {
     return {
         viewers: 0, pico: 0, likes: 0, compartidos: 0, seguidores: 0,
-        comentarios: 0, diamonds: 0, inicio: null, conectado: false, ultimo: null,
+        comentarios: 0, diamonds: 0, regalos: 0, entradas: 0, promedio: 0,
+        inicio: null, conectado: false, ultimo: null, resumen: null,
     };
+}
+
+// Promedio de viewers: se toma una muestra cada 5 segundos mientras hay LIVE
+setInterval(() => {
+    for (const sala of salas.values()) {
+        if (!sala.stats.conectado) continue;
+        sala.muestras = (sala.muestras || 0) + 1;
+        sala.sumaViewers = (sala.sumaViewers || 0) + sala.stats.viewers;
+        const prom = Math.round(sala.sumaViewers / sala.muestras);
+        if (prom !== sala.stats.promedio) { sala.stats.promedio = prom; enviar(sala); }
+    }
+}, 5000);
+
+// Reinicia los contadores para un LIVE nuevo
+function reiniciar(sala) {
+    sala.stats = nuevasStats();
+    sala.muestras = 0;
+    sala.sumaViewers = 0;
+    sala.miembros = 0;
+}
+
+// Guarda el resumen del LIVE que terminó y deja todo listo para el próximo
+function cerrarLive(sala, motivo) {
+    const s = sala.stats;
+    if (!s.inicio) return; // no hubo LIVE que resumir
+    const fin = Date.now();
+    const resumen = {
+        inicio: s.inicio, fin, duracion: fin - s.inicio,
+        pico: s.pico, promedio: s.promedio, entradas: s.entradas,
+        likes: s.likes, comentarios: s.comentarios, compartidos: s.compartidos,
+        seguidores: s.seguidores, diamonds: s.diamonds, regalos: s.regalos,
+    };
+    console.log(`📋 Resumen del LIVE de @${sala.usuario} (${motivo}):`, resumen);
+    reiniciar(sala);
+    sala.roomId = null;
+    sala.stats.resumen = resumen;
+    enviar(sala);
 }
 
 function nombre(d) {
@@ -103,8 +142,11 @@ function conectar(sala) {
         if (v !== null) {
             sala.stats.viewers = v;
             sala.stats.pico = Math.max(sala.stats.pico, v);
-            enviar(sala);
         }
+        // Entradas totales: personas distintas que han pasado por el LIVE
+        const t = num(d.totalUser);
+        if (t !== null) sala.stats.entradas = Math.max(sala.stats.entradas, t, sala.stats.pico);
+        enviar(sala);
     });
 
     // Likes totales del LIVE: campo "total"
@@ -116,6 +158,12 @@ function conectar(sala) {
     });
 
     c.on(WebcastEvent.CHAT, () => { sala.stats.comentarios++; enviar(sala); });
+
+    // Cada persona que entra (respaldo por si TikTok no manda el total)
+    c.on(WebcastEvent.MEMBER, () => {
+        sala.miembros++;
+        if (sala.miembros > sala.stats.entradas) { sala.stats.entradas = sala.miembros; enviar(sala); }
+    });
 
     c.on(WebcastEvent.FOLLOW, (d) => {
         sala.stats.seguidores++;
@@ -136,19 +184,20 @@ function conectar(sala) {
         const cantidad = num(d.repeatCount) || 1;
         const total = (num(g.diamondCount) || 0) * cantidad;
         sala.stats.diamonds += total;
+        sala.stats.regalos += cantidad;
         const regalo = g.name || 'un regalo';
         evento(sala, 'gift', `Último regalo: ${nombre(d)} mandó ${cantidad > 1 ? cantidad + 'x ' : ''}${regalo} (${total} 💎)`);
         enviar(sala);
     });
 
     c.on(WebcastEvent.STREAM_END, () => {
-        console.log(`@${sala.usuario}: el LIVE terminó. Los contadores se reinician en el próximo LIVE.`);
-        sala.stats = nuevasStats();
-        enviar(sala);
+        console.log(`@${sala.usuario}: el LIVE terminó.`);
+        cerrarLive(sala, 'fin del LIVE');
         programarReintento(sala);
     });
 
     c.on(ControlEvent.DISCONNECTED, () => {
+        if (sala.stats.conectado) sala.seCayo = true;
         sala.stats.conectado = false;
         enviar(sala);
         programarReintento(sala);
@@ -157,6 +206,11 @@ function conectar(sala) {
     c.connect()
         .then((state) => {
             console.log(`✅ Conectado al LIVE de @${sala.usuario} (sala ${state.roomId})`);
+            // Si es un LIVE distinto al anterior, empieza de cero
+            if (sala.roomId && sala.roomId !== String(state.roomId)) cerrarLive(sala, 'LIVE nuevo');
+            sala.roomId = String(state.roomId);
+            sala.seCayo = false;
+            sala.stats.resumen = null;
             const info = state.roomInfo || {};
             const datos = info.data || info;
             const v = Number(datos.user_count ?? datos.stats?.user_count ?? 0);
@@ -173,6 +227,8 @@ function conectar(sala) {
             console.log(`⏳ @${sala.usuario} no está en LIVE (o falló la conexión). Reintento en ${REINTENTO_MS / 1000}s.`);
             console.log('   Detalle:', String(err?.message || err));
             sala.stats.conectado = false;
+            // Si estábamos en un LIVE y ya no se puede conectar, ese LIVE terminó
+            if (sala.seCayo) { sala.seCayo = false; cerrarLive(sala, 'el LIVE ya no está activo'); }
             enviar(sala);
             programarReintento(sala);
         });
@@ -224,7 +280,7 @@ const servidor = http.createServer((req, res) => {
 
     if (url.pathname === '/reset') {
         const sala = salas.get(usuario);
-        if (sala) { const ini = sala.stats.inicio, con = sala.stats.conectado; sala.stats = nuevasStats(); sala.stats.inicio = ini; sala.stats.conectado = con; enviar(sala); }
+        if (sala) { const ini = sala.stats.inicio, con = sala.stats.conectado; reiniciar(sala); sala.stats.inicio = ini; sala.stats.conectado = con; enviar(sala); }
         res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end(`Contadores de @${usuario} reiniciados a 0`);
         return;

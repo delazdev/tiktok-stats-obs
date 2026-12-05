@@ -2,7 +2,7 @@
 
 Panel gris (estilo OBS) en tiempo real de un LIVE de TikTok, pensado como **dock de navegador personalizado** en OBS (o como fuente de navegador).
 
-Muestra: **Viewers · Pico viewers · Likes · Compartidos · Seguidores · Comentarios · Diamantes · Tiempo en vivo**, y un "+N ❤️" junto a Likes cada vez que entran likes nuevos.
+Muestra: **Tiempo en vivo · Viewers · Pico · Promedio de viewers · Entradas totales · Likes · Comentarios · Compartidos · Seguidores · Diamantes**, y un "+N ❤️" junto a Likes cada vez que entran likes nuevos.
 
 ## Subirlo a la nube (Render, gratis)
 
@@ -28,7 +28,9 @@ https://tiktok-stats-obs.onrender.com/panel?user=delaztv
 
 Puedes dejarlo puesto siempre: cuando entres en LIVE empieza a contar solo.
 
-Para probar cómo se ve sin estar en LIVE agrega `&demo=1`.
+Para probar cómo se ve sin estar en LIVE agrega `&demo=1` (y `&demo=1&resumen=1` para ver la tarjeta de resumen).
+
+Al terminar el LIVE el panel muestra una **tarjeta de resumen** con los números completos (duración, pico, promedio, entradas, seguidores, likes, comentarios, compartidos, regalos y diamantes). Se cierra con la ✕ o sola cuando empiezas otro LIVE.
 
 ### Opciones extra del enlace (opcionales)
 
