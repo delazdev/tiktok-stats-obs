@@ -34,8 +34,6 @@ Para probar cómo se ve sin estar en LIVE agrega `&demo=1`.
 
 | Opción | Qué hace |
 |---|---|
-| `&iniciales=DZ` | Letras del círculo |
-| `&logo=URL` | Imagen para el círculo en vez de letras |
 | `&tam=18` | Tamaño de letra |
 | `&fondo=0` | Fondo transparente (para usarlo como fuente en la escena) |
 | `&demo=1` | Datos de prueba |

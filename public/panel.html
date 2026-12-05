@@ -41,26 +41,21 @@
   .lb { font-size: .7em; color: var(--etiqueta); line-height: 1; white-space: nowrap; }
   .vl { font-size: 1.15em; font-weight: 600; color: #fff; line-height: 1.1; transition: color .3s; font-variant-numeric: tabular-nums; }
   .vl.up { color: var(--brillo); }
-  .avatar {
-    width: 2em; height: 2em; border-radius: 50%; background: var(--franja);
-    display: flex; align-items: center; justify-content: center;
-    color: #fff; font-weight: 600; font-size: .8em; overflow: hidden; flex-shrink: 0;
-  }
-  .avatar img { width: 100%; height: 100%; object-fit: cover; }
-  .nombre { font-size: .95em; font-weight: 600; color: #fff; }
   .estado { width: 8px; height: 8px; border-radius: 50%; background: #5f6b7a; flex-shrink: 0; }
+  .estado.on { animation: parpadeo 1.6s ease-in-out infinite; }
+  @keyframes parpadeo { 50% { opacity: .35; } }
   .estado.on { background: #E24B4A; }
   /* Indicador de likes entrando */
-  .likes-caja { position: relative; }
+  .likes-caja { position: relative; display: inline-block; }
   .mas {
-    position: absolute; left: 100%; top: .9em; margin-left: 6px;
-    font-size: .85em; font-weight: 700; color: #ff5c7a; white-space: nowrap;
+    position: absolute; left: 100%; top: -.1em; margin-left: 5px;
+    font-size: 1em; font-weight: 700; color: #ff5c7a; white-space: nowrap;
     pointer-events: none; animation: subir 1.4s ease-out forwards;
   }
   @keyframes subir {
-    0% { opacity: 0; transform: translateY(6px) scale(.8); }
+    0% { opacity: 0; transform: translateY(4px) scale(.8); }
     15% { opacity: 1; transform: translateY(0) scale(1.1); }
-    100% { opacity: 0; transform: translateY(-22px) scale(1); }
+    100% { opacity: 0; transform: translateY(-8px) scale(1); }
   }
   #icono-like { transition: color .2s; }
   #icono-like.late { color: #ff5c7a; animation: latido .5s ease; }
@@ -70,37 +65,30 @@
 <body>
   <div class="panel">
     <div class="fila">
-      <div class="st">
-        <div class="avatar" id="avatar"></div>
-        <div class="nombre" id="nombre"></div>
-        <div class="estado" id="estado" title="Conexión"></div>
-      </div>
+      <div class="st"><span class="estado" id="estado" title="Conexión"></span><i class="ti ti-clock"></i><div><div class="lb">En vivo</div><div class="vl" id="tiempo">00:00:00</div></div></div>
       <div class="sep"></div>
       <div class="st"><i class="ti ti-eye"></i><div><div class="lb">Viewers</div><div class="vl" id="viewers">0</div></div></div>
       <div class="sep"></div>
       <div class="st"><i class="ti ti-trending-up"></i><div><div class="lb">Pico viewers</div><div class="vl" id="pico">0</div></div></div>
-      <div class="sep"></div>
-      <div class="st"><i class="ti ti-heart" id="icono-like"></i><div class="likes-caja"><div class="lb">Likes</div><div class="vl" id="likes">0</div></div></div>
     </div>
     <div class="divisor"></div>
     <div class="fila">
+      <div class="st"><i class="ti ti-heart" id="icono-like"></i><div><div class="lb"><span class="likes-caja">Likes</span></div><div class="vl" id="likes">0</div></div></div>
+      <div class="sep"></div>
+      <div class="st"><i class="ti ti-message-circle"></i><div><div class="lb">Comentarios</div><div class="vl" id="comentarios">0</div></div></div>
+      <div class="sep"></div>
       <div class="st"><i class="ti ti-share-3"></i><div><div class="lb">Compartidos</div><div class="vl" id="compartidos">0</div></div></div>
       <div class="sep"></div>
       <div class="st"><i class="ti ti-user-plus"></i><div><div class="lb">Seguidores</div><div class="vl" id="seguidores">0</div></div></div>
       <div class="sep"></div>
-      <div class="st"><i class="ti ti-message-circle"></i><div><div class="lb">Comentarios</div><div class="vl" id="comentarios">0</div></div></div>
-      <div class="sep"></div>
       <div class="st"><i class="ti ti-diamond"></i><div><div class="lb">Diamantes</div><div class="vl" id="diamonds">0</div></div></div>
-      <div class="sep"></div>
-      <div class="st"><i class="ti ti-clock"></i><div><div class="lb">En vivo</div><div class="vl" id="tiempo">00:00:00</div></div></div>
     </div>
+  </div>
   </div>
 
 <script>
   // Opciones por URL:
   //   ?user=DELAZTV       usuario de TikTok
-  //   &logo=URL           imagen para el círculo
-  //   &iniciales=DZ       letras del círculo si no hay logo
   //   &demo=1             datos de prueba para ver cómo se ve
   //   &tam=18             tamaño de letra base en px
   //   &fondo=0            fondo transparente (para usarlo como fuente en escena)
@@ -108,16 +96,6 @@
   const usuario = (p.get('user') || '').replace(/^@/, '');
   if (p.get('fondo') === '0') { document.body.classList.add('transparente'); document.documentElement.style.background = 'transparent'; }
   if (p.get('tam')) document.body.style.fontSize = p.get('tam') + 'px';
-
-  document.getElementById('nombre').textContent = usuario ? usuario.toUpperCase() : 'TIKTOK';
-  const av = document.getElementById('avatar');
-  if (p.get('logo')) {
-    const img = document.createElement('img');
-    img.src = p.get('logo'); img.alt = '';
-    av.appendChild(img);
-  } else {
-    av.textContent = (p.get('iniciales') || usuario || 'TT').slice(0, 2).toUpperCase();
-  }
 
   const fmt = n => Math.round(Number(n) || 0).toLocaleString('es-HN');
   function poner(id, valor) {
